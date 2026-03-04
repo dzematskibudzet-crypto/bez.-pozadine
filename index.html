@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Vaktija</title>
+
+<style>
+body{
+  margin:0;
+  width:1080px;
+  height:1920px;
+  background:transparent;
+  font-family: Arial, sans-serif;
+  color:white;
+}
+
+.container{
+  width:100%;
+  padding:120px 100px 0 100px;
+  box-sizing:border-box;
+}
+
+/* SAT */
+.clock{
+  position:absolute;
+  top:60px;
+  right:100px;
+  font-size:60px;
+  font-weight:bold;
+}
+
+/* DATUMI */
+.dates{
+  display:flex;
+  justify-content:space-between;
+  font-size:45px;
+  margin-bottom:100px;
+}
+
+/* VREMENA */
+.row{
+  display:flex;
+  justify-content:space-between;
+  font-size:65px;
+  font-weight:bold;
+  margin:45px 0;
+}
+
+/* ODBROJAVANJE */
+.countdownBox{
+  margin-top:120px;
+  text-align:center;
+}
+
+.nextPrayer{
+  font-size:55px;
+  margin-bottom:20px;
+}
+
+.countdown{
+  font-size:90px;
+  font-weight:bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="clock" id="clock"></div>
+
+<div class="container">
+
+  <div class="dates">
+    <div id="gregDate"></div>
+    <div id="hijriDate"></div>
+  </div>
+
+  <div id="prayerList"></div>
+
+  <div class="countdownBox">
+    <div class="nextPrayer" id="nextPrayer"></div>
+    <div class="countdown" id="countdown"></div>
+  </div>
+
+</div>
+
+<script>
+
+// ====== VREMENA (5 dana od četvrtka) ======
+
+const schedule = {
+
+  "2026-03-05": { // ČETVRTAK - 15 RAMAZAN
+    hijri:"15 Ramazan 1447",
+    fajr:"04:33",
+    sunrise:"06:03",
+    dhuhr:"11:51",
+    asr:"14:59",
+    maghrib:"17:37",
+    isha:"18:56"
+  },
+
+  "2026-03-06": {
+    hijri:"16 Ramazan 1447",
+    fajr:"04:31",
+    sunrise:"06:01",
+    dhuhr:"11:51",
+    asr:"15:00",
+    maghrib:"17:38",
+    isha:"18:57"
+  },
+
+  "2026-03-07": {
+    hijri:"17 Ramazan 1447",
+    fajr:"04:29",
+    sunrise:"06:00",
+    dhuhr:"11:51",
+    asr:"15:01",
+    maghrib:"17:40",
+    isha:"18:58"
+  },
+
+  "2026-03-08": {
+    hijri:"18 Ramazan 1447",
+    fajr:"04:28",
+    sunrise:"05:59",
+    dhuhr:"11:50",
+    asr:"15:02",
+    maghrib:"17:41",
+    isha:"18:59"
+  },
+
+  "2026-03-09": {
+    hijri:"19 Ramazan 1447",
+    fajr:"04:26",
+    sunrise:"05:57",
+    dhuhr:"11:50",
+    asr:"15:02",
+    maghrib:"17:42",
+    isha:"19:01"
+  }
+
+};
+
+// ===============================
+
+function updateClock(){
+  const now = new Date();
+  document.getElementById("clock").innerHTML =
+    now.toLocaleTimeString("sr-RS", {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+}
+setInterval(updateClock,1000);
+updateClock();
+
+function getTodayKey(){
+  const today = new Date();
+  return today.toISOString().split('T')[0];
+}
+
+function loadToday(){
+
+  const key = getTodayKey();
+
+  if(!schedule[key]) return;
+
+  const todayData = schedule[key];
+
+  // DATUM
+  const now = new Date();
+  document.getElementById("gregDate").innerHTML =
+    now.toLocaleDateString("sr-RS");
+
+  document.getElementById("hijriDate").innerHTML =
+    todayData.hijri;
+
+  // LISTA NAMAZA
+  const list = `
+    <div class="row"><div>SABAH</div><div>${todayData.fajr}</div></div>
+    <div class="row"><div>IZL. SUNCA</div><div>${todayData.sunrise}</div></div>
+    <div class="row"><div>PODNE</div><div>${todayData.dhuhr}</div></div>
+    <div class="row"><div>IKINDIJA</div><div>${todayData.asr}</div></div>
+    <div class="row"><div>AKŠAM</div><div>${todayData.maghrib}</div></div>
+    <div class="row"><div>JACIJA</div><div>${todayData.isha}</div></div>
+  `;
+
+  document.getElementById("prayerList").innerHTML = list;
+
+  startCountdown(todayData);
+}
+
+function startCountdown(data){
+
+  const prayers = [
+    {name:"SABAH", time:data.fajr},
+    {name:"PODNE", time:data.dhuhr},
+    {name:"IKINDIJA", time:data.asr},
+    {name:"AKŠAM", time:data.maghrib},
+    {name:"JACIJA", time:data.isha}
+  ];
+
+  setInterval(()=>{
+    const now = new Date();
+
+    let next = null;
+
+    for(let p of prayers){
+      const [h,m] = p.time.split(":");
+      const prayerTime = new Date();
+      prayerTime.setHours(h,m,0);
+
+      if(prayerTime > now){
+        next = {name:p.name, time:prayerTime};
+        break;
+      }
+    }
+
+    if(!next){
+      const [h,m] = prayers[0].time.split(":");
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate()+1);
+      tomorrow.setHours(h,m,0);
+      next = {name:"SABAH", time:tomorrow};
+    }
+
+    const diff = next.time - now;
+
+    const hours = Math.floor(diff/1000/60/60);
+    const minutes = Math.floor((diff/1000/60)%60);
+    const seconds = Math.floor((diff/1000)%60);
+
+    document.getElementById("nextPrayer").innerHTML =
+      "Sljedeći namaz: " + next.name;
+
+    document.getElementById("countdown").innerHTML =
+      String(hours).padStart(2,'0') + ":" +
+      String(minutes).padStart(2,'0') + ":" +
+      String(seconds).padStart(2,'0');
+
+  },1000);
+}
+
+loadToday();
+
+</script>
+
+</body>
+</html>
